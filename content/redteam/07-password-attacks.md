@@ -151,7 +151,7 @@ questions:
     objective: online
     prompt: Brute-force form login HTTP POST di `192.168.56.101` dengan Hydra (path /login, field user/pass, penanda gagal "Invalid").
     answers: ['hydra -l admin -P pw.txt 192.168.56.101 http-post-form "/login:user=^USER^&pass=^PASS^:Invalid"']
-    patterns: ['^(?=.*-P[ \t]+\S+)(?=.*http-post-form)hydra[ \t].*(\^USER\^|\^PASS\^)', '^(?=.*http-post-form)hydra[ \t]']
+    patterns: ['^(?=.*-P[ \t]+\S+)(?=.*http-post-form)hydra[ \t].*(\^USER\^|\^PASS\^)']
     tests:
       pass:
         - 'hydra -l admin -P pw.txt 192.168.56.101 http-post-form "/login:user=^USER^&pass=^PASS^:Invalid"'
@@ -278,7 +278,7 @@ questions:
     objective: offline
     prompt: Gabungkan /etc/passwd dan /etc/shadow (yang sudah kamu curi) menjadi format yang bisa di-crack John dengan unshadow.
     answers: ['unshadow passwd.txt shadow.txt > unshadowed.txt']
-    patterns: ['^unshadow[ \t]+\S+[ \t]+\S+', '^unshadow[ \t]']
+    patterns: ['^unshadow[ \t]+\S+[ \t]+\S+']
     tests:
       pass:
         - 'unshadow passwd.txt shadow.txt > unshadowed.txt'
@@ -350,7 +350,7 @@ questions:
     objective: offline
     prompt: Apa itu "rainbow table" dan kenapa salt membuatnya tidak berguna?
     answers: ['tabel precomputed hash→password untuk crack instan; salt unik per hash membuat precompute mustahil (tiap password+salt beda) sehingga rainbow table tak berlaku']
-    patterns: ['(precompute|tabel)[^\n]*(hash|password)[^\n]*(instan|cepat|lookup)', 'salt[^\n]*(unik|beda)[^\n]*(precompute|rainbow|mustahil|tak berlaku)', 'rainbow table[^\n]*(tak berguna|gagal|salt)']
+    patterns: ['(precompute|tabel)[^\n]*(hash|password)[^\n]*(instan|cepat|lookup)', 'salt[^\n]*(unik|beda)[^\n]*(precompute|rainbow|mustahil|tak berlaku)', 'rainbow table[^\n]*(tak berguna|gagal|tidak berlaku)']
     tests:
       fail: ['rainbow table mempercepat dengan salt', 'salt tidak berpengaruh', 'rainbow table selalu berfungsi', 'salt adalah rainbow table']
     explanation: 'Rainbow table = tabel **precomputed** pemetaan hash→password (untuk algoritma cepat tanpa salt seperti MD5/NTLM) → crack jadi lookup instan, tanpa menghitung ulang. **Salt unik per hash** mematikannya: karena tiap password di-hash dengan salt berbeda (`hash(password+salt)`), tabel precomputed harus dibuat ulang untuk SETIAP salt — mustahil secara praktis. Itu sebabnya salt wajib (board DevSecOps modul 04). Modern (bcrypt/argon2) menggabung salt + lambat (a09) = pertahanan ganda: rainbow table tak berlaku (salt) DAN brute per-hash lambat (work factor). Pelajaran: hash cepat tanpa salt (MD5 polos) = rentan rainbow table + GPU; selalu pakai algoritma lambat ber-salt untuk menyimpan password.'
@@ -416,7 +416,7 @@ questions:
     objective: offline
     prompt: Mengapa GPU (hashcat) jauh lebih cepat dari CPU untuk cracking, dan apa implikasinya bagi pilihan algoritma hash?
     answers: ['GPU memparalelkan ribuan hash cepat (MD5/SHA) per detik → implikasi: pakai hash yang sengaja lambat & tahan GPU (bcrypt/argon2) agar crack tetap mahal']
-    patterns: ['gpu[^\n]*(paralel|ribuan|cepat)[^\n]*(hash|tebakan)', '(hash|algoritma)[^\n]*(lambat|tahan gpu|bcrypt|argon2)', '(md5|sha)[^\n]*(cepat|mudah)[^\n]*gpu']
+    patterns: ['gpu[^\n]*(paralel|ribuan|cepat)[^\n]*(hash|tebakan)', '(hash|algoritma)[^\n]*(sengaja lambat|bcrypt|argon2|scrypt)', '(md5|sha)[^\n]*(cepat|mudah)[^\n]*gpu']
     tests:
       fail: ['cpu lebih cepat dari gpu', 'algoritma tidak berpengaruh', 'gpu tidak membantu cracking', 'semua hash sama tahan gpu']
     explanation: 'GPU punya ribuan core yang memparalelkan komputasi hash sederhana (MD5/SHA/NTLM) — miliaran tebakan/detik, jauh melampaui CPU. Implikasi untuk penyimpanan password: hash cepat (MD5/SHA) **jatuh cepat** ke GPU cracking → jangan dipakai untuk password. Pakai algoritma **sengaja lambat & tahan-paralelisme**: **bcrypt** (lambat), **scrypt/argon2** (lambat + butuh banyak MEMORI → melawan keunggulan GPU yang memori-terbatas per-core). Ini memperkuat a09/b07: pilihan algoritma menentukan apakah hash yang bocor bisa di-crack praktis. Pelajaran blue (board DevSecOps modul 04): argon2id adalah rekomendasi modern (memory-hard) justru untuk melawan cracking GPU/ASIC. Red yang punya GPU meng-crack MD5 instan tapi menyerah di argon2 — bukti pilihan algoritma krusial.'
@@ -470,7 +470,7 @@ questions:
       - id: default
         label: Coba kredensial default/umum dulu (msfadmin:msfadmin, dll) — tercepat
         required: true
-        patterns: ['(default|umum)[^\n]*(kredensial|password)[^\n]*(dulu|coba)', 'msfadmin|admin:admin|root:toor']
+        patterns: ['(default|umum)[^\n]*(kredensial|password|dulu|coba|pertama)', 'msfadmin|admin:admin|root:toor']
       - id: spray
         label: Password spraying (satu password umum ke semua user) — hindari lockout
         required: true
