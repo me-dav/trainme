@@ -2,6 +2,7 @@
 
 namespace App\Services\Content;
 
+use App\Enums\ChoiceStyle;
 use App\Enums\QuestionType;
 use App\Enums\Tier;
 use App\Services\Grading\AnswerGrader;
@@ -58,6 +59,8 @@ class ModuleValidator
         $objectives = $this->objectives($report, $meta['objectives'] ?? []);
         $sources = $this->sources($report, $meta['sources'] ?? []);
         $questions = $this->questions($report, $meta['questions'] ?? null, array_column($objectives, 'id'));
+
+        $this->answerKeyBalance($report, $questions);
 
         if ($parsed['body'] === '') {
             $report->warning('Body Markdown (materi) kosong.');
@@ -276,7 +279,7 @@ class ModuleValidator
         }
 
         if ($type === null) {
-            $report->error("{$label}: `type` harus command, text, atau scenario.");
+            $report->error("{$label}: `type` harus command, text, scenario, atau choice.");
         }
 
         $objective = $question['objective'] ?? null;
@@ -299,6 +302,7 @@ class ModuleValidator
         $spec = match ($type) {
             QuestionType::Command, QuestionType::Text => $this->answerSpec($report, $question, $label, $type),
             QuestionType::Scenario => $this->scenarioSpec($report, $question, $label, $tests),
+            QuestionType::Choice => $this->choiceSpec($report, $question, $label, $prompt),
             null => [],
         };
 
@@ -442,6 +446,97 @@ class ModuleValidator
     }
 
     /**
+     * Standard style lists `choices`; error style takes its options from the `[[...]]` parts of the prompt.
+     *
+     * @param  array<string, mixed>  $question
+     * @return array{style: string, choices: list<string>, answer: string}
+     */
+    private function choiceSpec(ValidationReport $report, array $question, string $label, string $prompt): array
+    {
+        $style = ChoiceStyle::tryFrom((string) ($question['style'] ?? ChoiceStyle::Standard->value));
+
+        if ($style === null) {
+            $report->error("{$label}: `style` harus `standard` atau `error`.");
+            $style = ChoiceStyle::Standard;
+        }
+
+        foreach (['answers', 'patterns', 'flags_any_order'] as $key) {
+            if (array_key_exists($key, $question)) {
+                $report->error("{$label}: `{$key}` tidak dipakai untuk type choice — tulis kunci jawaban di `answer` (huruf, mis. 'B').");
+            }
+        }
+
+        if ($style === ChoiceStyle::Error) {
+            if (array_key_exists('choices', $question)) {
+                $report->error("{$label}: `choices` tidak dipakai untuk style error — pilihannya adalah bagian `[[...]]` di prompt.");
+            }
+
+            preg_match_all(ChoiceStyle::MARKER, $prompt, $matches);
+            $choices = array_map('trim', $matches[1]);
+        } else {
+            $choices = $question['choices'] ?? null;
+
+            if (! is_array($choices) || ! array_is_list($choices)) {
+                $report->error("{$label}: `choices` wajib berupa list pilihan jawaban.");
+                $choices = [];
+            }
+
+            foreach ($choices as $choice) {
+                if (! is_string($choice) || trim($choice) === '') {
+                    $report->error("{$label}: setiap `choices` harus string tidak kosong — beri tanda kutip pada angka.");
+                }
+            }
+
+            $choices = array_map('trim', array_values(array_filter($choices, fn (mixed $choice): bool => is_string($choice) && trim($choice) !== '')));
+        }
+
+        if (count($choices) < 2 || count($choices) > 5) {
+            $report->error($style === ChoiceStyle::Error
+                ? "{$label}: prompt style error wajib punya 2–5 bagian bertanda `[[...]]`."
+                : "{$label}: `choices` wajib berisi 2–5 pilihan.");
+        }
+
+        if ($style === ChoiceStyle::Standard && count(array_unique($choices)) !== count($choices)) {
+            $report->error("{$label}: ada pilihan yang sama di `choices`.");
+        }
+
+        $letters = array_slice(range('A', 'Z'), 0, count($choices));
+        $answer = $question['answer'] ?? null;
+        $letter = is_string($answer) ? AnswerGrader::choiceLetter($answer) : '';
+
+        if (! in_array($letter, $letters, true)) {
+            $report->error("{$label}: `answer` wajib huruf pilihan yang benar (".(implode(', ', $letters) ?: 'A–E').').');
+        }
+
+        return ['style' => $style->value, 'choices' => $choices, 'answer' => $letter];
+    }
+
+    /**
+     * Warns when most choice keys share one letter, a common slip in generated questions.
+     *
+     * @param  list<array<string, mixed>>  $questions
+     */
+    private function answerKeyBalance(ValidationReport $report, array $questions): void
+    {
+        $keys = array_map(
+            fn (array $question): string => $question['spec']['answer'],
+            array_values(array_filter($questions, fn (array $question): bool => $question['type'] === QuestionType::Choice->value)),
+        );
+
+        if (count($keys) < 6) {
+            return;
+        }
+
+        $counts = array_count_values($keys);
+        arsort($counts);
+        $letter = (string) array_key_first($counts);
+
+        if ($counts[$letter] / count($keys) > 0.5) {
+            $report->warning("Kunci jawaban pilihan ganda menumpuk di huruf {$letter} ({$counts[$letter]} dari ".count($keys).' soal) — acak posisi jawaban benar.');
+        }
+    }
+
+    /**
      * @return array{pass: list<string>, fail: list<string>}
      */
     private function tests(ValidationReport $report, mixed $tests, string $label): array
@@ -463,7 +558,11 @@ class ModuleValidator
      */
     private function selfTest(ValidationReport $report, QuestionType $type, array $spec, string $label): void
     {
-        $mustPass = $type === QuestionType::Scenario ? $spec['tests']['pass'] : [...$spec['answers'], ...$spec['tests']['pass']];
+        $mustPass = match ($type) {
+            QuestionType::Scenario => $spec['tests']['pass'],
+            QuestionType::Choice => [$spec['answer'], ...$spec['tests']['pass']],
+            default => [...$spec['answers'], ...$spec['tests']['pass']],
+        };
 
         foreach ($mustPass as $sample) {
             if (! $this->grader->grade($type, $spec, $sample)->isCorrect) {

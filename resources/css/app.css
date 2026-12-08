@@ -135,6 +135,89 @@
             font-semibold text-accent-300;
     }
 
+    /* Multiple-choice option (<x-choice-options>). */
+    .choice-option {
+        @apply flex items-center gap-3 rounded-lg border border-zinc-800 bg-zinc-950/60 px-3 py-2.5 text-[15px] transition;
+    }
+
+    .choice-letter {
+        @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-800 font-mono text-sm font-semibold
+            text-zinc-300 transition;
+    }
+
+    /* Error-style prompt (Written Expression): underlined parts with their letter below. */
+    .choice-part {
+        @apply inline-flex flex-col items-center align-top leading-tight;
+    }
+
+    .choice-part-text {
+        @apply underline decoration-accent-400 decoration-2 underline-offset-4;
+    }
+
+    .choice-part-letter {
+        @apply mt-1 font-mono text-[11px] font-semibold text-accent-300;
+    }
+
+    /* Sentence-part labels in module Markdown: `{S: ...}` → underlined in the role's colour, label after it. */
+    .part {
+        @apply border-b-2 pb-px;
+        box-decoration-break: clone;
+        -webkit-box-decoration-break: clone;
+    }
+
+    .part-label {
+        /* inline-block: a struck-through part (X) does not strike its label. */
+        @apply ml-0.5 inline-block align-super font-mono text-[10px] leading-none font-bold;
+    }
+
+    .part-s {
+        @apply border-sky-300;
+    }
+
+    .part-s .part-label {
+        @apply text-sky-300;
+    }
+
+    .part-v {
+        @apply border-emerald-300;
+    }
+
+    .part-v .part-label {
+        @apply text-emerald-300;
+    }
+
+    .part-o {
+        @apply border-violet-300;
+    }
+
+    .part-o .part-label {
+        @apply text-violet-300;
+    }
+
+    .part-c {
+        @apply border-amber-300;
+    }
+
+    .part-c .part-label {
+        @apply text-amber-300;
+    }
+
+    .part-k {
+        @apply border-dashed border-zinc-500;
+    }
+
+    .part-k .part-label {
+        @apply text-zinc-500;
+    }
+
+    .part-x {
+        @apply border-red-300 text-red-300 line-through decoration-red-300/70;
+    }
+
+    .part-x .part-label {
+        @apply text-red-300;
+    }
+
     .btn {
         @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition
             focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400/60 disabled:cursor-not-allowed disabled:opacity-50;

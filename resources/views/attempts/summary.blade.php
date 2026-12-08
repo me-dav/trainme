@@ -49,15 +49,22 @@
                     <span @class(['font-mono text-xs', 'text-emerald-400' => $answer->is_correct, 'text-red-400' => ! $answer->is_correct])>
                         {{ $answer->is_correct ? '[✓]' : '[✗]' }}
                     </span>
-                    <span class="min-w-0 flex-1 truncate text-sm">{{ Str::of($answer->question->prompt)->replaceMatches('/[`*_]/', '')->limit(110) }}</span>
+                    <span class="min-w-0 flex-1 truncate text-sm">{{ Str::of($answer->question->prompt)->replaceMatches('/[`*_]|\[\[|\]\]/', '')->limit(110) }}</span>
                     <span class="text-xs text-zinc-500 group-open:hidden">detail</span>
                 </summary>
                 <div class="space-y-4 border-t border-zinc-800 px-4 py-4">
                     <x-question-prompt :question="$answer->question" />
-                    <div>
-                        <p class="mb-1 text-xs font-semibold tracking-wider text-zinc-400 uppercase">Jawabanmu</p>
-                        <pre class="terminal py-2 whitespace-pre-wrap">{{ trim($answer->answer) === '' ? '(dilewati)' : $answer->answer }}</pre>
-                    </div>
+                    @if ($answer->question->type === App\Enums\QuestionType::Choice)
+                        <x-choice-options :question="$answer->question" :picked="$answer->answer" reveal />
+                        @if (trim($answer->answer) === '')
+                            <p class="text-xs text-zinc-500">Dilewati.</p>
+                        @endif
+                    @else
+                        <div>
+                            <p class="mb-1 text-xs font-semibold tracking-wider text-zinc-400 uppercase">Jawabanmu</p>
+                            <pre class="terminal py-2 whitespace-pre-wrap">{{ trim($answer->answer) === '' ? '(dilewati)' : $answer->answer }}</pre>
+                        </div>
+                    @endif
                     <x-checklist-result :feedback="$answer->feedback ?? []" />
                     <x-answer-reveal :question="$answer->question" />
                 </div>

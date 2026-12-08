@@ -147,6 +147,31 @@ function bindAnswerShortcuts(root) {
 }
 
 /**
+ * Multiple choice: pressing a letter key (A–E) picks that option; Enter then submits natively.
+ */
+function bindChoiceShortcuts(root) {
+    const group = root.querySelector('[data-choice-options]');
+
+    if (!group) {
+        return;
+    }
+
+    document.addEventListener('keydown', (event) => {
+        if (event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input[type=text], textarea')) {
+            return;
+        }
+
+        const radio = group.querySelector(`input[type=radio][value="${event.key.toUpperCase()}"]`);
+
+        if (radio && /^[a-e]$/i.test(event.key)) {
+            event.preventDefault();
+            radio.checked = true;
+            radio.focus();
+        }
+    });
+}
+
+/**
  * Multi-line terminal input: one `$` in the gutter per line of the answer, scrolled with the text.
  */
 function bindTerminalGutters(root) {
@@ -256,6 +281,7 @@ document.addEventListener('DOMContentLoaded', () => {
     highlightCode(document);
     renderMermaid(document);
     bindAnswerShortcuts(document);
+    bindChoiceShortcuts(document);
     bindTerminalGutters(document);
     bindDialogs(document);
     bindCopyButtons(document);

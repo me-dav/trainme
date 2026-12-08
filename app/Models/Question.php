@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ChoiceStyle;
 use App\Enums\QuestionType;
 use App\Enums\Tier;
 use Database\Factories\QuestionFactory;
@@ -59,5 +60,40 @@ class Question extends Model
     public function checklist(): array
     {
         return array_values($this->spec['checklist'] ?? []);
+    }
+
+    public function choiceStyle(): ?ChoiceStyle
+    {
+        return $this->type === QuestionType::Choice
+            ? ChoiceStyle::tryFrom((string) ($this->spec['style'] ?? '')) ?? ChoiceStyle::Standard
+            : null;
+    }
+
+    /**
+     * Options of a choice question keyed by letter (`A` => '...').
+     *
+     * @return array<string, string>
+     */
+    public function choices(): array
+    {
+        $choices = array_values($this->spec['choices'] ?? []);
+
+        return $choices === [] ? [] : array_combine(array_slice(range('A', 'Z'), 0, count($choices)), $choices);
+    }
+
+    /**
+     * The key of a choice question as `B. text`, or a picked letter in the same form.
+     */
+    public function choiceLabel(?string $letter = null): string
+    {
+        $letter ??= (string) ($this->spec['answer'] ?? '');
+        $text = $this->choices()[$letter] ?? null;
+
+        return $text === null ? $letter : "{$letter}. {$text}";
+    }
+
+    public function typeLabel(): string
+    {
+        return $this->choiceStyle()?->label() ?? $this->type->label();
     }
 }

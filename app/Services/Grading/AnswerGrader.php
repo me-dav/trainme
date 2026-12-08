@@ -6,14 +6,15 @@ use App\Enums\QuestionType;
 
 /**
  * Grades answers deterministically (no AI): exact canonical match, optional
- * option-order-insensitive match, then author-supplied regex patterns.
+ * option-order-insensitive match, then author-supplied regex patterns; a choice question
+ * compares the picked letter with its key.
  */
 class AnswerGrader
 {
     public function __construct(private AnswerNormalizer $normalizer) {}
 
     /**
-     * @param  array{answers?: list<string>, patterns?: list<string>, flags_any_order?: bool, checklist?: list<array<string, mixed>>, pass_score?: float}  $spec
+     * @param  array{answers?: list<string>, patterns?: list<string>, flags_any_order?: bool, checklist?: list<array<string, mixed>>, pass_score?: float, answer?: string}  $spec
      */
     public function grade(QuestionType $type, array $spec, string $answer): GradeResult
     {
@@ -25,7 +26,16 @@ class AnswerGrader
             QuestionType::Command => $this->gradeCommand($spec, $answer),
             QuestionType::Text => $this->gradeText($spec, $answer),
             QuestionType::Scenario => $this->gradeScenario($spec, $answer),
+            QuestionType::Choice => $this->gradeChoice($spec, $answer),
         };
+    }
+
+    /**
+     * Upper-cases a picked option letter and drops a trailing dot or parenthesis (`b.` → `B`).
+     */
+    public static function choiceLetter(string $answer): string
+    {
+        return strtoupper(rtrim(trim($answer), '.)'));
     }
 
     /**
@@ -147,6 +157,14 @@ class AnswerGrader
             'ratio' => round($ratio, 3),
             'pass_ratio' => $passRatio,
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $spec
+     */
+    private function gradeChoice(array $spec, string $answer): GradeResult
+    {
+        return self::choiceLetter($answer) === ($spec['answer'] ?? null) ? $this->correct('answer') : GradeResult::wrong();
     }
 
     private function correct(string $matchedBy): GradeResult

@@ -64,6 +64,17 @@ class AnswerGraderTest extends TestCase
         $this->assertFalse($this->grader->grade(QuestionType::Text, $spec, 'setgid')->isCorrect);
     }
 
+    public function test_choice_compares_the_picked_letter_with_the_key(): void
+    {
+        $spec = ['style' => 'standard', 'choices' => ['are', 'is'], 'answer' => 'B'];
+
+        $this->assertTrue($this->grader->grade(QuestionType::Choice, $spec, 'B')->isCorrect);
+        $this->assertTrue($this->grader->grade(QuestionType::Choice, $spec, ' b. ')->isCorrect);
+        $this->assertTrue($this->grader->grade(QuestionType::Choice, $spec, 'b)')->isCorrect);
+        $this->assertFalse($this->grader->grade(QuestionType::Choice, $spec, 'A')->isCorrect);
+        $this->assertFalse($this->grader->grade(QuestionType::Choice, $spec, 'is')->isCorrect);
+    }
+
     public function test_blank_answer_is_wrong(): void
     {
         $this->assertFalse($this->grader->grade(QuestionType::Text, ['answers' => ['750']], '   ')->isCorrect);

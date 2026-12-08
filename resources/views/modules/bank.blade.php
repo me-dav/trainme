@@ -17,11 +17,14 @@
                 <details class="card group mb-3">
                     <summary class="flex cursor-pointer list-none items-center gap-3 px-4 py-3">
                         <span class="font-mono text-xs text-zinc-500">{{ $question->key }}</span>
-                        <span class="badge bg-zinc-800 text-zinc-400">{{ $question->type->label() }}</span>
-                        <span class="min-w-0 flex-1 truncate text-sm">{{ Str::of($question->prompt)->replaceMatches('/[`*_]/', '')->limit(100) }}</span>
+                        <span class="badge bg-zinc-800 text-zinc-400">{{ $question->typeLabel() }}</span>
+                        <span class="min-w-0 flex-1 truncate text-sm">{{ Str::of($question->prompt)->replaceMatches('/[`*_]|\[\[|\]\]/', '')->limit(100) }}</span>
                     </summary>
                     <div class="space-y-4 border-t border-zinc-800 px-4 py-4">
                         <x-question-prompt :question="$question" />
+                        @if ($question->choices())
+                            <x-choice-options :question="$question" reveal />
+                        @endif
                         @if ($question->checklist())
                             <div>
                                 <p class="mb-1 text-xs font-semibold tracking-wider text-zinc-400 uppercase">Checklist penilaian</p>

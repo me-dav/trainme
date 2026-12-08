@@ -75,7 +75,7 @@ Batas lulus diatur lewat `DOJO_PASS_SCORE` di `.env`.
 |---|---|---|
 | `id` | ya | unik di modul, mis. `a01`. Soal dicocokkan lewat id saat impor ulang |
 | `tier` | ya | `A`, `B`, `C` |
-| `type` | ya | `command`, `text`, `scenario` |
+| `type` | ya | `command`, `text`, `scenario`, `choice` |
 | `objective` | — | harus ada di `objectives` |
 | `prompt` | ya | Markdown |
 | `context` | — | blok teks monospace (output terminal, log, config) |
@@ -158,6 +158,42 @@ Jawaban multi-baris dinilai dengan checklist regex (case-insensitive, `^`/`$` pe
 Lulus bila: rasio item non-`forbid` yang terpenuhi ≥ `pass_score`, semua `required` terpenuhi, dan
 tidak ada `forbid` yang terdeteksi. Lulus = nilai penuh; gagal = setengah dari rasio.
 
+## `type: choice` — pilihan ganda
+
+Untuk soal bergaya TOEFL/BEPT. Jawaban dipilih dengan klik atau tombol huruf A–E, lalu dinilai
+dengan mencocokkan huruf. Urutan pilihan **tidak diacak**, jadi tulis sesuai urutan yang diinginkan.
+
+**Style `standard`** (default): pilihan ditulis di `choices` (2–5 item).
+
+```yaml
+- id: b01
+  tier: B
+  type: choice
+  prompt: The list of items ____ on the desk.
+  choices: ['are', 'is', 'were', 'be']   # tampil sebagai A, B, C, D
+  answer: B                               # huruf jawaban benar
+  explanation: Subjeknya *the list* (tunggal), jadi *is*.
+```
+
+**Style `error`** (Written Expression): tandai 2–5 bagian kalimat dengan `[[...]]`. Bagian itu
+digarisbawahi dan diberi huruf berurutan; `answer` adalah huruf bagian yang **salah**. Jangan
+tulis `choices`.
+
+```yaml
+- id: b02
+  tier: B
+  type: choice
+  style: error
+  prompt: The [[professors]] in the department [[has]] published [[several]] [[papers]].
+  answer: B
+  explanation: '*professors* jamak, jadi verb-nya *have*.'
+```
+
+- `answers`, `patterns`, dan `flags_any_order` tidak dipakai untuk `choice`.
+- `tests.pass`/`tests.fail` opsional (berisi huruf), karena huruf lain otomatis salah.
+- Bila ≥ 6 soal pilihan ganda dan lebih dari separuh kuncinya di huruf yang sama, impor memberi
+  peringatan: acak posisi jawaban benar.
+
 ## Self-test (otomatis saat impor)
 
 - Setiap `answers` dan `tests.pass` harus dinilai **benar**.
@@ -174,6 +210,29 @@ pola regex tidak terlalu longgar.
 - Diagram: blok ```` ```mermaid ````. Dirender di browser, dan HTML mentah di-escape.
 - Callout: `> [!NOTE]`, `> [!TIP]`, `> [!WARNING]`, `> [!DANGER]`, `> [!INSIGHT]`.
 - `## Heading` level 2 menjadi daftar isi.
+- **Label bagian kalimat** (untuk materi bahasa): `{S: The students} {V: study} {K: in the library}`
+  tampil bergaris bawah berwarna dengan labelnya. Peran: `S` subject, `V` verb, `O` object/pelengkap,
+  `C` connector, `K` keterangan, `X` salah/berlebih. Label boleh bersarang
+  (`{S: {C: What} she said}`), bisa dipakai di tabel, prompt, dan penjelasan, tetapi tidak di dalam
+  code block atau `kode`.
+
+### Penjelasan soal bahasa (BEPT/TOEFL)
+
+Tulis untuk pembaca awam: jangan hanya menyebut "subject-nya X", tetapi tunjukkan di kalimatnya.
+Setiap `explanation` memakai pola ini:
+
+```yaml
+explanation: |
+  **Kalimat lengkap:** {S: The bridge} {K: built in 1890} {V: carries} {O: traffic}.
+
+  Alasan jawaban benar, lalu satu baris untuk setiap pilihan yang salah.
+
+  - **Arti:** Jembatan yang dibangun tahun 1890 itu dilalui kendaraan.
+  - **Kosakata:** *bridge* = jembatan · *built* (V3 dari *build*) = dibangun
+```
+
+Untuk style `error`, pakai **Bedah kalimat** (kalimat asli dengan bagian salah berlabel `X`) lalu
+**Perbaikan**. Contoh kalimat di materi juga diberi label dan arti.
 
 ## Aturan kualitas konten
 

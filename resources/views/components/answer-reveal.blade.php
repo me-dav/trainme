@@ -12,6 +12,8 @@
                 <div class="prose-dojo text-sm">{!! $markdown->fragment($question->solution) !!}</div>
             </div>
         @endif
+    @elseif ($question->type === QuestionType::Choice)
+        {{-- The key is already marked in <x-choice-options>. --}}
     @else
         <div>
             <p class="mb-1 text-xs font-semibold tracking-wider text-zinc-400 uppercase">

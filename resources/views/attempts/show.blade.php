@@ -25,7 +25,7 @@
     @else
         <section class="card p-6">
             <div class="mb-4 flex flex-wrap items-center gap-2 text-xs">
-                <span class="badge bg-zinc-800 text-zinc-300">{{ $question->type->label() }}</span>
+                <span class="badge bg-zinc-800 text-zinc-300">{{ $question->typeLabel() }}</span>
                 @if ($objective = $attempt->module->objectiveText($question->objective))
                     <span class="text-zinc-500">{!! Str::inlineMarkdown($objective, ['html_input' => 'escape', 'allow_unsafe_links' => false]) !!}</span>
                 @endif
@@ -36,7 +36,9 @@
             @if ($answer === null)
                 <form method="POST" action="{{ route('attempts.answer', $attempt) }}" class="mt-6">
                     @csrf
-                    @if ($question->type === QuestionType::Scenario)
+                    @if ($question->type === QuestionType::Choice)
+                        <x-choice-options :question="$question" interactive />
+                    @elseif ($question->type === QuestionType::Scenario)
                         <x-terminal hint="Ctrl+Enter untuk kirim">
                             <p class="term-muted mb-2"># Tulis perintah/langkahmu, satu per baris. Komentar # boleh.</p>
                             <label for="answer" class="sr-only">Perintah dan langkah, satu per baris</label>
@@ -75,6 +77,20 @@
                 @php
                     $skipped = trim($answer->answer) === '';
                 @endphp
+                @if ($question->type === QuestionType::Choice)
+                    <div class="mt-6 space-y-3" role="status">
+                        <x-choice-options :question="$question" :picked="$answer->answer" reveal />
+                        <p @class(['font-mono font-semibold', 'text-emerald-400' => $answer->is_correct, 'text-zinc-400' => $skipped, 'text-red-400' => ! $answer->is_correct && ! $skipped])>
+                            @if ($answer->is_correct)
+                                ✓ Benar
+                            @elseif ($skipped)
+                                ↷ Dilewati
+                            @else
+                                ✗ Belum tepat
+                            @endif
+                        </p>
+                    </div>
+                @else
                 {{-- The answer as it would look in the terminal: the input echoed, then the checker's verdict. --}}
                 <x-terminal class="mt-6" role="status">
                     @if ($skipped)
@@ -99,6 +115,7 @@
                         @endif
                     </p>
                 </x-terminal>
+                @endif
 
                 <div class="mt-6 space-y-6">
                     <x-checklist-result :feedback="$answer->feedback ?? []" />

@@ -16,6 +16,11 @@ class ModuleValidatorTest extends TestCase
         return File::get(base_path('tests/Fixtures/mini-module.md'));
     }
 
+    private function choiceFixture(): string
+    {
+        return File::get(base_path('tests/Fixtures/choice-module.md'));
+    }
+
     private function errorsFor(string $raw): string
     {
         return implode("\n", $this->app->make(ModuleImporter::class)->analyze($raw)->report->errors);
@@ -104,6 +109,77 @@ class ModuleValidatorTest extends TestCase
         );
 
         $this->assertStringContainsString('minimal satu `tests.pass`', $this->errorsFor($raw));
+    }
+
+    public function test_choice_fixture_module_is_valid(): void
+    {
+        $report = $this->app->make(ModuleImporter::class)->analyze($this->choiceFixture())->report;
+
+        $this->assertSame([], $report->errors);
+        $this->assertSame(['style' => 'error', 'choices' => ['professors', 'has', 'several', 'papers'], 'answer' => 'B'], array_diff_key($report->definition['questions'][1]['spec'], ['tests' => true]));
+    }
+
+    public function test_choice_answer_must_be_one_of_the_option_letters(): void
+    {
+        $raw = str_replace("choices: ['are', 'is', 'were', 'be']
+    answer: B", "choices: ['are', 'is', 'were', 'be']
+    answer: E", $this->choiceFixture());
+
+        $this->assertStringContainsString('`answer` wajib huruf pilihan yang benar (A, B, C, D)', $this->errorsFor($raw));
+    }
+
+    public function test_choice_needs_two_to_five_unique_options(): void
+    {
+        $this->assertStringContainsString('2–5 pilihan', $this->errorsFor(str_replace("['are', 'is', 'were', 'be']", "['is']", $this->choiceFixture())));
+        $this->assertStringContainsString('pilihan yang sama', $this->errorsFor(str_replace("['are', 'is', 'were', 'be']", "['is', 'is', 'are']", $this->choiceFixture())));
+    }
+
+    public function test_error_style_takes_its_options_from_the_marked_parts(): void
+    {
+        $unmarked = str_replace('The [[professors]] in the department [[has]] published [[several]] [[papers]].', 'The professors has papers.', $this->choiceFixture());
+        $withChoices = str_replace('    style: error
+', "    style: error
+    choices: ['a', 'b']
+", $this->choiceFixture());
+
+        $this->assertStringContainsString('2–5 bagian bertanda `[[...]]`', $this->errorsFor($unmarked));
+        $this->assertStringContainsString('`choices` tidak dipakai untuk style error', $this->errorsFor($withChoices));
+    }
+
+    public function test_choice_rejects_text_answer_fields_and_unknown_styles(): void
+    {
+        $this->assertStringContainsString('`answers` tidak dipakai untuk type choice', $this->errorsFor(str_replace('    answer: C', "    answer: C
+    answers: ['is']", $this->choiceFixture())));
+        $this->assertStringContainsString('`style` harus `standard` atau `error`', $this->errorsFor(str_replace('style: error', 'style: underline', $this->choiceFixture())));
+    }
+
+    public function test_self_test_catches_a_wrong_choice_example(): void
+    {
+        $raw = str_replace("fail: ['A']", "fail: ['C']", $this->choiceFixture());
+
+        $this->assertStringContainsString('seharusnya SALAH dinilai benar', $this->errorsFor($raw));
+    }
+
+    public function test_answer_keys_piled_on_one_letter_produce_a_warning(): void
+    {
+        $question = "  - id: x%d
+    tier: B
+    type: choice
+    prompt: Pick.
+    choices: ['x', 'y']
+    answer: A
+    source: https://example.com
+";
+        $raw = str_replace('---
+
+# Choice', implode('', array_map(fn (int $i): string => sprintf($question, $i), range(1, 5))).'---
+
+# Choice', $this->choiceFixture());
+        $report = $this->app->make(ModuleImporter::class)->analyze($raw)->report;
+
+        $this->assertSame([], $report->errors);
+        $this->assertStringContainsString('menumpuk di huruf A (5 dari 8 soal)', implode('
+', $report->warnings));
     }
 
     public function test_small_question_banks_produce_a_warning_not_an_error(): void
